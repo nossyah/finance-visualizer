@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Financial Forecast Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f1117; color: #e4e4e7; line-height: 1.5; }
+.header { background: linear-gradient(135deg, #1a1b2e 0%, #16213e 100%); padding: 24px 32px; border-bottom: 1px solid #2a2d3e; }
+.header h1 { font-size: 22px; font-weight: 600; color: #f4f4f5; }
+.header .subtitle { font-size: 13px; color: #71717a; margin-top: 3px; }
+.container { max-width: 1440px; margin: 0 auto; padding: 20px 24px; }
+
+/* Controls Panel */
+.controls { background: #1a1b2e; border: 1px solid #2a2d3e; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; }
+.controls-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.controls-header h2 { font-size: 14px; font-weight: 600; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.5px; }
+.reset-btn { background: #2a2d3e; color: #a1a1aa; border: 1px solid #3a3d4e; border-radius: 6px; padding: 6px 14px; font-size: 12px; cursor: pointer; transition: all 0.15s; }
+.reset-btn:hover { background: #3a3d4e; color: #f4f4f5; }
+.slider-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 28px; }
+.slider-group { display: flex; flex-direction: column; gap: 6px; }
+.slider-label { display: flex; justify-content: space-between; align-items: center; }
+.slider-label span { font-size: 12px; color: #a1a1aa; }
+.slider-label .val { font-size: 13px; font-weight: 600; color: #f4f4f5; font-variant-numeric: tabular-nums; }
+input[type=range] { -webkit-appearance: none; width: 100%; height: 6px; border-radius: 3px; background: #2a2d3e; outline: none; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #60a5fa; cursor: pointer; border: 2px solid #1a1b2e; box-shadow: 0 0 0 2px rgba(96,165,250,0.3); }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #60a5fa; cursor: pointer; border: 2px solid #1a1b2e; }
+.range-slider { position: relative; height: 6px; margin: 8px 0; }
+.range-track { position: absolute; width: 100%; height: 6px; background: #2a2d3e; border-radius: 3px; }
+.range-fill { position: absolute; height: 6px; background: #60a5fa; border-radius: 3px; }
+.time-labels { display: flex; justify-content: space-between; font-size: 11px; color: #71717a; margin-top: 4px; }
+
+/* KPI Cards */
+.kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 24px; }
+.kpi { background: #1a1b2e; border: 1px solid #2a2d3e; border-radius: 12px; padding: 18px; }
+.kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: #71717a; margin-bottom: 4px; }
+.kpi .value { font-size: 26px; font-weight: 700; color: #f4f4f5; }
+.kpi .sub { font-size: 11px; color: #71717a; margin-top: 3px; }
+.kpi .delta { font-size: 11px; margin-top: 2px; }
+.kpi .delta.up { color: #4ade80; }
+.kpi .delta.down { color: #f87171; }
+.kpi.green .value { color: #4ade80; }
+.kpi.red .value { color: #f87171; }
+.kpi.blue .value { color: #60a5fa; }
+.kpi.amber .value { color: #fbbf24; }
+.kpi.purple .value { color: #c084fc; }
+
+/* Charts */
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 24px; }
+.chart-grid.full { grid-template-columns: 1fr; }
+.card { background: #1a1b2e; border: 1px solid #2a2d3e; border-radius: 12px; padding: 18px; }
+.card h3 { font-size: 13px; font-weight: 600; color: #a1a1aa; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+.card canvas { max-height: 260px; }
+.scenario-tag { display: inline-block; background: #312e81; color: #818cf8; font-size: 10px; padding: 2px 8px; border-radius: 4px; margin-left: 8px; font-weight: 600; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; padding: 9px 12px; background: #16172a; color: #71717a; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; border-bottom: 1px solid #2a2d3e; }
+td { padding: 9px 12px; border-bottom: 1px solid #1e1f35; }
+tr:hover td { background: #1e1f35; }
+.text-right { text-align: right; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.tag-emp { background: #1e3a5f; color: #60a5fa; }
+.tag-cont { background: #3b2f1e; color: #fbbf24; }
+.section-title { font-size: 15px; font-weight: 600; color: #e4e4e7; margin: 28px 0 14px; padding-bottom: 8px; border-bottom: 1px solid #2a2d3e; }
+.table-wrap { overflow-x: auto; }
+
+@media (max-width: 1100px) {
+  .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .chart-grid { grid-template-columns: 1fr; }
+  .slider-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Financial Forecast Dashboard</h1>
+  <div class="subtitle">Mar 2026 to Feb 2028 &mdash; Interactive Scenario Modeling</div>
+</div>
+
+<div class="container">
+  <!-- Controls -->
+  <div class="controls">
+    <div class="controls-header">
+      <h2>Scenario Controls</h2>
+      <button class="reset-btn" onclick="resetSliders()">Reset to Baseline</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-group">
+        <div class="slider-label"><span>Burn Rate Adjustment</span><span class="val" id="burnVal">0%</span></div>
+        <input type="range" id="burnSlider" min="-50" max="100" value="0" step="5" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Additional Monthly Revenue</span><span class="val" id="revVal">$0K</span></div>
+        <input type="range" id="revSlider" min="0" max="200" value="0" step="5" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Additional Capital Injection</span><span class="val" id="capVal">$0M</span></div>
+        <input type="range" id="capSlider" min="0" max="10" value="0" step="0.5" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Capital Injection Month</span><span class="val" id="capMonthVal">Month 1</span></div>
+        <input type="range" id="capMonthSlider" min="1" max="24" value="1" step="1" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Headcount Cost Scaling</span><span class="val" id="hcVal">0%</span></div>
+        <input type="range" id="hcSlider" min="-30" max="50" value="0" step="5" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Time Range</span><span class="val" id="timeVal">Month 1 – 24</span></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="range" id="timeStartSlider" min="1" max="24" value="1" step="1" style="flex:1" oninput="update()">
+          <span style="color:#71717a;font-size:11px">to</span>
+          <input type="range" id="timeEndSlider" min="1" max="24" value="24" step="1" style="flex:1" oninput="update()">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revenue Metrics -->
+  <div class="controls">
+    <div class="controls-header">
+      <h2>Revenue & Margin Controls</h2>
+      <button class="reset-btn" onclick="resetRevenueSliders()">Reset Revenue</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-group">
+        <div class="slider-label"><span>MRR Adjustment</span><span class="val" id="mrrVal">$0K</span></div>
+        <input type="range" id="mrrSlider" min="-50" max="100" value="0" step="2" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>MRR Growth Rate (MoM %)</span><span class="val" id="growthVal">0%</span></div>
+        <input type="range" id="growthSlider" min="-20" max="20" value="0" step="0.5" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Gross Margin %</span><span class="val" id="marginVal">0%</span></div>
+        <input type="range" id="marginSlider" min="0" max="80" value="0" step="1" oninput="update()">
+      </div>
+      <div class="slider-group">
+        <div class="slider-label"><span>Services Revenue (% of total)</span><span class="val" id="servicesVal">0%</span></div>
+        <input type="range" id="servicesSlider" min="0" max="100" value="0" step="5" oninput="update()">
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Revenue Metrics</div>
+  <div class="kpi-grid" id="revenuekpis"></div>
+
+  <div id="kpis" class="kpi-grid"></div>
+
+  <div class="section-title">Cash Position & Burn Rate</div>
+  <div class="chart-grid">
+    <div class="card"><h3>Cash Balance <span class="scenario-tag" id="tagCash" style="display:none">Scenario</span></h3><canvas id="cashChart"></canvas></div>
+    <div class="card"><h3>Cash Runway (Months) <span class="scenario-tag" id="tagRunway" style="display:none">Scenario</span></h3><canvas id="runwayChart"></canvas></div>
+  </div>
+  <div class="chart-grid full">
+    <div class="card"><h3>Monthly Inflows vs Outflows <span class="scenario-tag" id="tagFlow" style="display:none">Scenario</span></h3><canvas id="flowChart"></canvas></div>
+  </div>
+
+  <div class="section-title">Headcount & People Costs</div>
+  <div class="chart-grid">
+    <div class="card"><h3>Headcount Growth</h3><canvas id="hcChart"></canvas></div>
+    <div class="card"><h3>People Costs <span class="scenario-tag" id="tagPeople" style="display:none">Scenario</span></h3><canvas id="costChart"></canvas></div>
+  </div>
+
+  <div class="section-title">Operating Expenses</div>
+  <div class="chart-grid">
+    <div class="card"><h3>OpEx by Category</h3><canvas id="opexChart"></canvas></div>
+    <div class="card"><h3>OpEx Split (Period Total)</h3><canvas id="opexPieChart"></canvas></div>
+  </div>
+
+  <div class="section-title">SR&ED Tax Credits</div>
+  <div class="chart-grid">
+    <div class="card"><h3>Cumulative Eligible Costs</h3><canvas id="sredChart"></canvas></div>
+    <div class="card"><h3>Monthly Eligible Costs</h3><canvas id="sredMonthlyChart"></canvas></div>
+  </div>
+
+</div>
+
+<script>
+const BASE = {"months": ["Mar 2026", "Apr 2026", "May 2026", "Jun 2026", "Jul 2026", "Aug 2026", "Sep 2026", "Oct 2026", "Nov 2026", "Dec 2026", "Jan 2027", "Feb 2027", "Mar 2027", "Apr 2027", "May 2027", "Jun 2027", "Jul 2027", "Aug 2027", "Sep 2027", "Oct 2027", "Nov 2027", "Dec 2027", "Jan 2028", "Feb 2028"], "shortMonths": ["Mar 26", "Apr 26", "May 26", "Jun 26", "Jul 26", "Aug 26", "Sep 26", "Oct 26", "Nov 26", "Dec 26", "Jan 27", "Feb 27", "Mar 27", "Apr 27", "May 27", "Jun 27", "Jul 27", "Aug 27", "Sep 27", "Oct 27", "Nov 27", "Dec 27", "Jan 28", "Feb 28"], "closingCash": [620221.74, 485526.62, 351020.92, 216059.41, 82100.5, -87373.99, -257323.62, -428323.58, -600455.16, -773806.35, -944110.95, -1113920.05, -1284071.41, -1454491.08, -1625174.12, -1488983.53, -1660256.78, -1831774.72, -2003477.41, -2175340.96, -2347291.54, -2519242.38, -2691092.19, -2863086.76], "openingCash": [750000, 620221.74, 485526.62, 351020.92, 216059.41, 82100.5, -87373.99, -257323.62, -428323.58, -600455.16, -773806.35, -944110.95, -1113920.05, -1284071.41, -1454491.08, -1625174.12, -1488983.53, -1660256.78, -1831774.72, -2003477.41, -2175340.96, -2347291.54, -2519242.38, -2691092.19], "totalInflows": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 307175.03, 0, 0, 0, 0, 0, 0, 0, 0], "totalOutflows": [129778.26, 134695.12, 134505.7, 134961.51, 133958.91, 169474.5, 169949.63, 170999.96, 172131.58, 173351.19, 170304.6, 169809.11, 170151.36, 170419.67, 170683.04, 170984.45, 171273.25, 171517.94, 171702.69, 171863.55, 171950.58, 171950.84, 171849.82, 171994.57], "netBurn": [129778.26, 134695.12, 134505.7, 134961.51, 133958.91, 169474.5, 169949.63, 170999.96, 172131.58, 173351.19, 170304.6, 169809.11, 170151.36, 170419.67, 170683.04, -136190.58, 171273.25, 171517.94, 171702.69, 171863.55, 171950.58, 171950.84, 171849.82, 171994.57], "avgBurn": [129778.26, 132236.69, 132993.03, 134720.77, 134475.37, 146131.64, 157794.35, 170141.36, 171027.05, 172160.91, 171929.12, 171154.96, 170088.36, 170126.71, 170418.02, 170695.72, 170980.24, 171258.55, 171497.96, 171694.73, 171838.94, 171921.65, 171917.08, 171931.74], "runway": [4.78, 3.67, 2.64, 1.6, 0.61, -0.6, -1.63, -2.52, -3.51, -4.49, -5.49, -6.51, -7.55, -8.55, -9.54, -8.72, -9.71, -10.7, -11.68, -12.67, -13.66, -14.65, -15.65, -16.65], "revenue": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "empCosts": [38856.58, 47193.21, 47193.21, 47193.21, 47193.21, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46, 81741.46], "contCosts": [46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680, 46680], "cogs": [8102.67, 4439.72, 4528.52, 4619.09, 4711.47, 4805.7, 4901.81, 4999.85, 5099.85, 5201.84, 5305.88, 5412, 5520.24, 5630.64, 5743.25, 5858.12, 5975.28, 6094.79, 6216.68, 6341.02, 6467.84, 6597.19, 6729.14, 6863.72], "opex": [36139.01, 36382.19, 36103.97, 36469.21, 35374.23, 36247.34, 36626.36, 37578.65, 38610.27, 39727.89, 36577.26, 35975.65, 36209.66, 36367.57, 36518.33, 36704.87, 36876.51, 37001.69, 37064.55, 37101.07, 37061.28, 36932.19, 36699.22, 36709.39], "opexBreakdown": {"General Business Expenses": [18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0, 18000.0], "Legal & Accounting": [1038.19, 1124.71, 1218.44, 1319.97, 1221.64, 1115.11, 666.37, 721.9, 782.05, 847.23, 917.83, 994.31, 997.31, 993.91, 983.0, 963.39, 933.67, 909.67, 892.55, 911.4, 927.19, 939.29, 946.96, 949.39], "Office Expenses": [65.06, 65.15, 65.25, 65.36, 65.47, 65.6, 65.56, 65.53, 65.49, 65.45, 65.41, 65.36, 65.39, 65.42, 65.44, 65.46, 65.47, 65.46, 65.45, 65.44, 65.44, 65.43, 65.43, 65.43], "Professional Fees": [2876.27, 3032.63, 3202.02, 3218.85, 3237.09, 3340.18, 3218.53, 3086.74, 2943.96, 2789.29, 3021.74, 3058.27, 3085.46, 3102.9, 3108.75, 3100.98, 3091.16, 3079.0, 3057.23, 3043.79, 3040.21, 3048.23, 3069.81, 3073.82], "Travel": [2157.0, 2157.0, 2157.0, 2157.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0, 333.0], "Other Expenses": [12002.49, 12002.7, 11461.26, 11708.03, 12517.03, 13393.45, 14342.9, 15371.48, 16485.77, 17692.92, 14239.28, 13524.71, 13728.5, 13872.34, 14028.14, 14242.04, 14453.21, 14614.56, 14716.32, 14747.44, 14695.44, 14546.24, 14284.02, 14287.75]}, "opexTotal": [36139.01, 36382.19, 36103.97, 36469.21, 35374.23, 36247.34, 36626.36, 37578.649999999994, 38610.270000000004, 39727.89, 36577.26, 35975.65, 36209.66, 36367.57, 36518.33, 36704.869999999995, 36876.509999999995, 37001.689999999995, 37064.55, 37101.07, 37061.28, 36932.19, 36699.22, 36709.39], "empCount": [4, 5, 5, 5, 5, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], "contCount": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5], "capital": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "sredMonthly": [15377.63, 15377.63, 18712.28, 23212.28, 23212.28, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58, 42256.58], "sredCumulative": [15377.63, 30755.27, 49467.55, 72679.83, 95892.12, 138148.7, 180405.28, 222661.87, 264918.45, 307175.03, 42256.58, 84513.17, 126769.75, 169026.33, 211282.92, 253539.5, 295796.08, 338052.67, 380309.25, 422565.83, 464822.42, 507079, 42256.58, 84513.17], "sredRefund": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "people": [{"name": "Jeremy Bircher", "role": "CEO", "dept": "G&A", "annual": 147000, "start": 1.0, "type": "Employee", "monthly_costs": [13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475, 13475]}, {"name": "Cameron Gregg", "role": "Senior SRE", "dept": "R&D", "annual": 90945, "start": 1.0, "type": "Employee", "monthly_costs": [8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62]}, {"name": "Joey Chau", "role": "Senior Frontend Engineer", "dept": "R&D", "annual": 90945, "start": 1.0, "type": "Employee", "monthly_costs": [8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62]}, {"name": "Atmika Honnalgere", "role": "ML Engineer", "dept": "R&D", "annual": 95000, "start": 1.0, "type": "Employee", "monthly_costs": [8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33]}, {"name": "Senior FE 2", "role": "Senior FE 2", "dept": "R&D", "annual": 90945, "start": 6.0, "type": "Employee", "monthly_costs": [0, 0, 0, 0, 0, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62]}, {"name": "Senior BE 1", "role": "Senior BE 1", "dept": "R&D", "annual": 90945, "start": 2.0, "type": "Employee", "monthly_costs": [0, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62]}, {"name": "Senior BE 2", "role": "Senior BE 2", "dept": "R&D", "annual": 90945, "start": 6.0, "type": "Employee", "monthly_costs": [0, 0, 0, 0, 0, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62, 8336.62]}, {"name": "ML Engineer 2", "role": "ML Engineer 2", "dept": "R&D", "annual": 95000, "start": 6.0, "type": "Employee", "monthly_costs": [0, 0, 0, 0, 0, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33, 8708.33]}, {"name": "Appliance/Hardware Engineer", "role": "Appliance/Hardware Engineer", "dept": "R&D", "annual": 100000, "start": 6.0, "type": "Employee", "monthly_costs": [0, 0, 0, 0, 0, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67, 9166.67]}, {"name": "Alex Coleman", "role": "Technician", "dept": "R&D", "annual": 53760, "start": 1.0, "type": "Contractor", "monthly_costs": [4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480, 4480]}, {"name": "Wilson Hays", "role": "COO", "dept": "G&A", "annual": 216000, "start": 1.0, "type": "Contractor", "monthly_costs": [18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000, 18000]}, {"name": "Dave Southwell", "role": "CTO - Fractional", "dept": "R&D", "annual": 153600, "start": 1.0, "type": "Contractor", "monthly_costs": [12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800, 12800]}, {"name": "Corey Simons", "role": "Head of Product & Design", "dept": "R&D", "annual": 100800, "start": 1.0, "type": "Contractor", "monthly_costs": [8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400, 8400]}, {"name": "Jordan Snider", "role": "Hardware Technician Lead", "dept": "R&D", "annual": 36000, "start": 1.0, "type": "Contractor", "monthly_costs": [3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000, 3000]}], "newCapital": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "sredRefundInflow": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 307175.03, 0, 0, 0, 0, 0, 0, 0, 0], "revenueMetrics": {"MRR": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "ARR": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "MRR Growth": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "Services Revenue": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "Services Mix %": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "SaaS Mix %": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "Usage Mix %": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "Gross Margin %": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}};
+const NM = 24;
+
+Chart.defaults.color = '#71717a';
+Chart.defaults.borderColor = '#2a2d3e';
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+Chart.defaults.font.size = 11;
+
+const fmt = v => v == null ? 'N/A' : '$' + Math.round(v).toLocaleString();
+const fmtK = v => v == null ? 'N/A' : (Math.abs(v) >= 1e6 ? '$' + (v/1e6).toFixed(1) + 'M' : '$' + Math.round(v/1000).toLocaleString() + 'K');
+
+let charts = {};
+
+function getSliders() {
+  return {
+    burn: +document.getElementById('burnSlider').value / 100,
+    rev: +document.getElementById('revSlider').value * 1000,
+    cap: +document.getElementById('capSlider').value * 1e6,
+    capMonth: +document.getElementById('capMonthSlider').value - 1,
+    hc: +document.getElementById('hcSlider').value / 100,
+    tStart: +document.getElementById('timeStartSlider').value - 1,
+    tEnd: +document.getElementById('timeEndSlider').value - 1,
+    mrrAdj: +document.getElementById('mrrSlider').value * 1000,
+    growth: +document.getElementById('growthSlider').value / 100,
+    margin: +document.getElementById('marginSlider').value / 100,
+    services: +document.getElementById('servicesSlider').value / 100,
+  };
+}
+
+function computeScenario(s) {
+  const d = {};
+  const sl = (arr) => arr.slice(s.tStart, s.tEnd + 1);
+
+  d.labels = sl(BASE.shortMonths);
+  d.months = sl(BASE.months);
+  const n = d.labels.length;
+
+  // Apply headcount scaling to people costs
+  d.empCosts = BASE.empCosts.map(v => v * (1 + s.hc));
+  d.contCosts = BASE.contCosts.map(v => v * (1 + s.hc));
+
+  // Apply burn adjustment to opex + COGS
+  d.opex = BASE.opex.map(v => v * (1 + s.burn));
+  d.cogs = BASE.cogs.map(v => v * (1 + s.burn));
+
+  // Outflows
+  d.totalOutflows = d.empCosts.map((_, i) => d.empCosts[i] + d.contCosts[i] + d.cogs[i] + d.opex[i]);
+
+  // Add revenue
+  d.revenue = BASE.revenue.map(v => v + s.rev);
+
+  // Capital — add scenario capital on top of baseline
+  d.capital = [...BASE.newCapital];
+  if (s.cap > 0 && s.capMonth < NM) d.capital[s.capMonth] += s.cap;
+
+  // Inflows
+  d.totalInflows = d.revenue.map((rv, i) => rv + d.capital[i] + BASE.sredRefundInflow[i]);
+
+  // Recalculate cash flow
+  d.netBurn = d.totalOutflows.map((out, i) => out - d.totalInflows[i]);
+  d.openingCash = new Array(NM).fill(0);
+  d.closingCash = new Array(NM).fill(0);
+  d.openingCash[0] = BASE.openingCash[0];
+  d.closingCash[0] = d.openingCash[0] - d.netBurn[0];
+  for (let i = 1; i < NM; i++) {
+    d.openingCash[i] = d.closingCash[i - 1];
+    d.closingCash[i] = d.openingCash[i] - d.netBurn[i];
+  }
+
+  // Avg burn (trailing 3-month based on outflows)
+  d.avgBurn = d.totalOutflows.map((_, i) => {
+    if (i < 2) return d.totalOutflows.slice(0, i + 1).reduce((a, b) => a + b, 0) / (i + 1);
+    return (d.totalOutflows[i] + d.totalOutflows[i - 1] + d.totalOutflows[i - 2]) / 3;
+  });
+  d.runway = d.closingCash.map((c, i) => d.avgBurn[i] > 0 ? c / d.avgBurn[i] : null);
+
+  // Slice for time range
+  d.closingCashV = sl(d.closingCash);
+  d.runwayV = sl(d.runway);
+  d.totalInflowsV = sl(d.totalInflows);
+  d.totalOutflowsV = sl(d.totalOutflows);
+  d.capitalV = sl(d.capital);
+  d.revenueV = sl(d.revenue);
+  d.sredRefundV = sl(BASE.sredRefundInflow);
+  d.empCostsV = sl(d.empCosts);
+  d.contCostsV = sl(d.contCosts);
+  d.cogsV = sl(d.cogs);
+  d.opexV = sl(d.opex);
+  d.empCountV = sl(BASE.empCount);
+  d.contCountV = sl(BASE.contCount);
+  d.sredCumulV = sl(BASE.sredCumulative);
+  d.sredMonthlyV = sl(BASE.sredMonthly);
+
+  // Opex breakdown sliced
+  d.opexBreakdown = {};
+  for (const k of Object.keys(BASE.opexBreakdown)) {
+    d.opexBreakdown[k] = sl(BASE.opexBreakdown[k].map(v => v * (1 + s.burn)));
+  }
+
+  // Revenue metrics (apply sliders to baseline)
+  d.baselineMRR = BASE.revenueMetrics?.MRR?.[0] || 0;
+  d.mrr = d.revenueV.map((v, i) => {
+    let mrr = d.baselineMRR + s.mrrAdj;
+    if (i > 0) mrr = d.revenueV[i-1] * (1 + s.growth) + s.mrrAdj;
+    return Math.max(0, mrr);
+  });
+  d.arr = d.mrr.map(m => m * 12);
+  d.grossMargin = Array(NM).fill(0).map((_, i) => s.margin || (BASE.revenueMetrics?.['Gross Margin %']?.[i] || 0));
+  d.servicesRev = d.revenueV.map(v => v * s.services);
+
+  // Current period KPIs
+  const lastIdx = d.closingCashV.length - 1;
+  d.kpi = {
+    curCash: d.closingCashV[0],
+    endCash: d.closingCashV[lastIdx],
+    curRunway: d.runwayV[0],
+    endRunway: d.runwayV[lastIdx],
+    avgBurn: d.totalOutflowsV.reduce((a, b) => a + b, 0) / d.totalOutflowsV.length,
+    totalPeople: d.empCountV[lastIdx] + d.contCountV[lastIdx],
+    curPeople: d.empCountV[0] + d.contCountV[0],
+    totalCapital: d.capitalV.reduce((a, b) => a + b, 0),
+  };
+
+  // Revenue metric KPIs
+  d.revKpi = {
+    curMRR: d.mrr[0],
+    endMRR: d.mrr[lastIdx],
+    curARR: d.arr[0],
+    endARR: d.arr[lastIdx],
+    avgMargin: d.grossMargin.reduce((a, b) => a + b, 0) / d.grossMargin.length,
+    totalServices: d.servicesRev.reduce((a, b) => a + b, 0),
+  };
+
+  return d;
+}
+
+function isScenarioActive(s) {
+  return s.burn !== 0 || s.rev !== 0 || s.cap !== 0 || s.hc !== 0;
+}
+
+function updateLabels(s) {
+  document.getElementById('burnVal').textContent = (s.burn >= 0 ? '+' : '') + Math.round(s.burn * 100) + '%';
+  document.getElementById('revVal').textContent = '$' + Math.round(s.rev / 1000) + 'K';
+  document.getElementById('capVal').textContent = '$' + (s.cap / 1e6).toFixed(1) + 'M';
+  document.getElementById('capMonthVal').textContent = BASE.shortMonths[s.capMonth];
+  document.getElementById('hcVal').textContent = (s.hc >= 0 ? '+' : '') + Math.round(s.hc * 100) + '%';
+  document.getElementById('timeVal').textContent = BASE.shortMonths[s.tStart] + ' – ' + BASE.shortMonths[s.tEnd];
+  document.getElementById('mrrVal').textContent = (s.mrrAdj >= 0 ? '+' : '') + '$' + Math.round(s.mrrAdj / 1000) + 'K';
+  document.getElementById('growthVal').textContent = (s.growth >= 0 ? '+' : '') + Math.round(s.growth * 100) + '%';
+  document.getElementById('marginVal').textContent = Math.round(s.margin * 100) + '%';
+  document.getElementById('servicesVal').textContent = Math.round(s.services * 100) + '%';
+  const tags = ['tagCash','tagRunway','tagFlow','tagPeople'];
+  const show = isScenarioActive(s) || s.mrrAdj !== 0 || s.growth !== 0 || s.margin !== 0 || s.services !== 0;
+  tags.forEach(id => document.getElementById(id).style.display = show ? 'inline-block' : 'none');
+}
+
+function buildKPIs(d) {
+  const kpi = d.kpi;
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi green"><div class="label">Period Start Cash</div><div class="value">${fmtK(kpi.curCash)}</div><div class="sub">First month closing</div></div>
+    <div class="kpi ${kpi.endCash > 0 ? 'blue' : 'red'}"><div class="label">Period End Cash</div><div class="value">${fmtK(kpi.endCash)}</div><div class="sub">Last month closing</div></div>
+    <div class="kpi ${kpi.endRunway > 6 ? 'blue' : kpi.endRunway > 3 ? 'amber' : 'red'}"><div class="label">End Runway</div><div class="value">${kpi.endRunway ? kpi.endRunway.toFixed(1) + ' mo' : 'N/A'}</div><div class="sub">At trailing avg burn</div></div>
+    <div class="kpi amber"><div class="label">Avg Monthly Outflows</div><div class="value">${fmtK(kpi.avgBurn)}</div><div class="sub">Over selected period</div></div>
+    <div class="kpi purple"><div class="label">Team Size</div><div class="value">${kpi.curPeople} → ${kpi.totalPeople}</div><div class="sub">Start → end of period</div></div>
+  `;
+
+  const revKpi = d.revKpi;
+  document.getElementById('revenuekpis').innerHTML = `
+    <div class="kpi blue"><div class="label">Current MRR</div><div class="value">${fmtK(revKpi.curMRR)}</div><div class="sub">Monthly recurring</div></div>
+    <div class="kpi blue"><div class="label">Period End MRR</div><div class="value">${fmtK(revKpi.endMRR)}</div><div class="sub">Projected</div></div>
+    <div class="kpi green"><div class="label">Avg Gross Margin</div><div class="value">${Math.round(revKpi.avgMargin * 100)}%</div><div class="sub">Over period</div></div>
+    <div class="kpi amber"><div class="label">Services Revenue</div><div class="value">${fmtK(revKpi.totalServices)}</div><div class="sub">Total period</div></div>
+  `;
+}
+
+function makeOrUpdate(id, config) {
+  if (charts[id]) {
+    const c = charts[id];
+    c.data.labels = config.data.labels;
+    config.data.datasets.forEach((ds, i) => {
+      if (c.data.datasets[i]) {
+        c.data.datasets[i].data = ds.data;
+        if (ds.backgroundColor) c.data.datasets[i].backgroundColor = ds.backgroundColor;
+      } else {
+        c.data.datasets.push(ds);
+      }
+    });
+    while (c.data.datasets.length > config.data.datasets.length) c.data.datasets.pop();
+    c.update('none');
+  } else {
+    charts[id] = new Chart(document.getElementById(id), config);
+  }
+}
+
+function update() {
+  const s = getSliders();
+  // Clamp time range
+  if (s.tStart > s.tEnd) {
+    document.getElementById('timeStartSlider').value = s.tEnd + 1;
+    s.tStart = s.tEnd;
+  }
+  updateLabels(s);
+  const d = computeScenario(s);
+  buildKPIs(d);
+
+  // Cash
+  makeOrUpdate('cashChart', {
+    type: 'line',
+    data: { labels: d.labels, datasets: [
+      { label: 'Closing Cash', data: d.closingCashV, borderColor: d.closingCashV.some(v => v < 0) ? '#f87171' : '#4ade80', backgroundColor: d.closingCashV.some(v => v < 0) ? 'rgba(248,113,113,0.1)' : 'rgba(74,222,128,0.1)', fill: true, tension: 0.3, pointRadius: 2 },
+      { label: 'Baseline', data: BASE.closingCash.slice(s.tStart, s.tEnd + 1), borderColor: '#3f3f46', borderDash: [4,4], pointRadius: 0, fill: false, tension: 0.3, hidden: !isScenarioActive(s) },
+    ] },
+    options: { responsive: true, plugins: { legend: { display: isScenarioActive(s), labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: ctx => fmt(ctx.raw) } } }, scales: { y: { ticks: { callback: v => fmtK(v) }, grid: { color: '#1e1f35' } }, x: { grid: { display: false } } } }
+  });
+
+  // Runway
+  makeOrUpdate('runwayChart', {
+    type: 'bar',
+    data: { labels: d.labels, datasets: [{ label: 'Runway', data: d.runwayV, backgroundColor: d.runwayV.map(v => v == null ? '#333' : v > 12 ? '#4ade80' : v > 6 ? '#60a5fa' : v > 3 ? '#fbbf24' : '#f87171'), borderRadius: 4 }] },
+    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.raw ? ctx.raw.toFixed(1) + ' months' : 'N/A' } } }, scales: { y: { beginAtZero: true, grid: { color: '#1e1f35' } }, x: { grid: { display: false } } } }
+  });
+
+  // Inflows vs Outflows
+  makeOrUpdate('flowChart', {
+    type: 'bar',
+    data: { labels: d.labels, datasets: [
+      { label: 'Capital', data: d.capitalV, backgroundColor: '#4ade80', stack: 'in', borderRadius: 3 },
+      { label: 'Revenue', data: d.revenueV, backgroundColor: '#34d399', stack: 'in', borderRadius: 3 },
+      { label: 'SR&ED Refund', data: d.sredRefundV, backgroundColor: '#86efac', stack: 'in', borderRadius: 3 },
+      { label: 'Employee Costs', data: d.empCostsV.map(v => -v), backgroundColor: '#f87171', stack: 'out', borderRadius: 3 },
+      { label: 'Contractor Costs', data: d.contCostsV.map(v => -v), backgroundColor: '#fb923c', stack: 'out', borderRadius: 3 },
+      { label: 'COGS', data: d.cogsV.map(v => -v), backgroundColor: '#fbbf24', stack: 'out', borderRadius: 3 },
+      { label: 'OpEx', data: d.opexV.map(v => -v), backgroundColor: '#a78bfa', stack: 'out', borderRadius: 3 },
+    ] },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 14 } }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmt(Math.abs(ctx.raw)) } } }, scales: { y: { stacked: true, ticks: { callback: v => fmtK(v) }, grid: { color: '#1e1f35' } }, x: { stacked: true, grid: { display: false } } } }
+  });
+
+  // Headcount
+  makeOrUpdate('hcChart', {
+    type: 'bar',
+    data: { labels: d.labels, datasets: [
+      { label: 'Employees', data: d.empCountV, backgroundColor: '#60a5fa', borderRadius: 3, stack: 'a' },
+      { label: 'Contractors', data: d.contCountV, backgroundColor: '#fbbf24', borderRadius: 3, stack: 'a' },
+    ] },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } }, scales: { y: { stacked: true, beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: '#1e1f35' } }, x: { stacked: true, grid: { display: false } } } }
+  });
+
+  // People Costs
+  makeOrUpdate('costChart', {
+    type: 'line',
+    data: { labels: d.labels, datasets: [
+      { label: 'Employee Costs', data: d.empCostsV, borderColor: '#60a5fa', backgroundColor: 'rgba(96,165,250,0.1)', fill: true, tension: 0.3, pointRadius: 2 },
+      { label: 'Contractor Costs', data: d.contCostsV, borderColor: '#fbbf24', backgroundColor: 'rgba(251,191,36,0.1)', fill: true, tension: 0.3, pointRadius: 2 },
+    ] },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmt(ctx.raw) } } }, scales: { y: { ticks: { callback: v => fmtK(v) }, grid: { color: '#1e1f35' } }, x: { grid: { display: false } } } }
+  });
+
+  // OpEx stacked
+  const opexColors = ['#c084fc','#f472b6','#fb923c','#34d399','#60a5fa','#fbbf24','#e879f9','#a3e635'];
+  const opexKeys = Object.keys(d.opexBreakdown);
+  makeOrUpdate('opexChart', {
+    type: 'bar',
+    data: { labels: d.labels, datasets: opexKeys.map((k, i) => ({ label: k, data: d.opexBreakdown[k], backgroundColor: opexColors[i % opexColors.length], borderRadius: 2, stack: 'a' })) },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10, font: { size: 10 } } }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmt(ctx.raw) } } }, scales: { y: { stacked: true, ticks: { callback: v => fmtK(v) }, grid: { color: '#1e1f35' } }, x: { stacked: true, grid: { display: false } } } }
+  });
+
+  // OpEx pie
+  const opexTotals = opexKeys.map(k => d.opexBreakdown[k].reduce((a, b) => a + b, 0));
+  makeOrUpdate('opexPieChart', {
+    type: 'doughnut',
+    data: { labels: opexKeys, datasets: [{ data: opexTotals, backgroundColor: opexColors.slice(0, opexKeys.length), borderWidth: 0 }] },
+    options: { responsive: true, plugins: { legend: { position: 'right', labels: { boxWidth: 12, padding: 10, font: { size: 11 } } }, tooltip: { callbacks: { label: ctx => ctx.label + ': ' + fmt(ctx.raw) + ' (' + (ctx.raw / opexTotals.reduce((a,b)=>a+b,0) * 100).toFixed(1) + '%)' } } } }
+  });
+
+  // SRED
+  makeOrUpdate('sredChart', {
+    type: 'line',
+    data: { labels: d.labels, datasets: [
+      { label: 'Cumulative Eligible', data: d.sredCumulV, borderColor: '#c084fc', backgroundColor: 'rgba(192,132,252,0.1)', fill: true, tension: 0.3, pointRadius: 2 },
+      { label: 'Refund Events', data: d.sredRefundV, type: 'bar', backgroundColor: '#4ade80', borderRadius: 4, barPercentage: 0.4 },
+    ] },
+    options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + fmt(ctx.raw) } } }, scales: { y: { ticks: { callback: v => fmtK(v) }, grid: { color: '#1e1f35' } }, x: { grid: { display: false } } } }
+  });
+
+  makeOrUpdate('sredMonthlyChart', {
+    type: 'bar',
+    data: { labels: d.labels, datasets: [{ label: 'Monthly Eligible', data: d.sredMonthlyV, backgroundColor: '#a78bfa', borderRadius: 3 }] },
+    options: { responsive: true, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => fmt(ctx.raw) } } }, scales: { y: { ticks: { callback: v => fmtK(v) }, grid: { color: '#1e1f35' } }, x: { grid: { display: false } } } }
+  });
+}
+
+function resetSliders() {
+  document.getElementById('burnSlider').value = 0;
+  document.getElementById('revSlider').value = 0;
+  document.getElementById('capSlider').value = 0;
+  document.getElementById('capMonthSlider').value = 1;
+  document.getElementById('hcSlider').value = 0;
+  document.getElementById('timeStartSlider').value = 1;
+  document.getElementById('timeEndSlider').value = NM;
+  document.getElementById('mrrSlider').value = 0;
+  document.getElementById('growthSlider').value = 0;
+  document.getElementById('marginSlider').value = 0;
+  document.getElementById('servicesSlider').value = 0;
+  update();
+}
+
+function resetRevenueSliders() {
+  document.getElementById('mrrSlider').value = 0;
+  document.getElementById('growthSlider').value = 0;
+  document.getElementById('marginSlider').value = 0;
+  document.getElementById('servicesSlider').value = 0;
+  update();
+}
+
+
+// Initial render
+update();
+</script>
+</body>
+</html>
